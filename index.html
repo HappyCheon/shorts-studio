@@ -249,6 +249,26 @@ details.more .body{padding-top:10px}
 #sheet .foot .btn{flex:1;min-width:110px}
 #sheet .warnbox{font-size:12px;color:var(--dim2);border-top:1px dashed var(--line2);margin-top:12px;padding-top:10px}
 
+/* ── 지침서 파일 넣기 ── */
+.f{display:block;margin:0 0 10px}
+.f>span{display:block;font-size:12px;color:var(--dim);margin:0 0 5px;letter-spacing:.02em}
+.dropzone{
+  border:2px dashed var(--line2);border-radius:12px;padding:13px 12px;text-align:center;
+  color:var(--dim);font-size:13px;line-height:1.45;background:rgba(240,180,85,.05);cursor:pointer;
+}
+.dropzone b{color:var(--amber)}
+.dropzone small{display:block;font-size:11px;color:var(--dim2);margin-top:3px;font-family:"JetBrains Mono",monospace}
+.dropzone.over{border-color:var(--amber);background:rgba(240,180,85,.16);color:var(--ink)}
+.sheetmeta{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 2px 6px;font-size:12px;color:var(--dim)}
+.sheetmeta .cnt{font-family:"JetBrains Mono",monospace;color:var(--amber)}
+.chkline{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);cursor:pointer;min-height:34px}
+.chkline input{width:16px;height:16px;margin:0;flex:none}
+.sheetbadge{
+  font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.02em;color:var(--amber);
+  border:1px solid var(--line2);background:rgba(240,180,85,.10);border-radius:5px;
+  padding:1px 6px;flex:none;white-space:nowrap;
+}
+
 #toast{
   position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,14px);
   background:var(--paper);color:var(--paperInk);border-radius:11px;padding:10px 15px;font-size:13.5px;
@@ -274,7 +294,8 @@ details.more .body{padding-top:10px}
   <div class="inner">
     <div class="rec"><i></i>REC · 스토리 두 줄이면 1·2·3화</div>
     <h1>쇼츠 <em>스튜디오</em></h1>
-    <p>채널 규칙에 맞춰 대본·제목·썸네일 문구·Flow 프롬프트·SRT를 한 화면에서 뽑고, GPT에 그대로 붙여 넣습니다.</p>
+    <p>채널 규칙에 맞춰 대본·제목·썸네일 문구·Flow 프롬프트·SRT를 한 화면에서 뽑고, GPT에 그대로 붙여 넣습니다.<br>
+    <b>지침서 파일(.txt)을 통째로 넣어, 다른 곳에서 만든 새 지침서도 바로 시험할 수 있습니다.</b></p>
     <div class="filmstrip"></div>
   </div>
 </header>
@@ -743,10 +764,25 @@ function thumbs(preset, i, seg, kws){
   ];
 }
 
+function sheetLen(p){ return (p && p.sheetText) ? String(p.sheetText).length : 0; }
+function sheetOn(p){ return !!(p && p.sheetText && p.useSheet!==false); }
+function sheetBadge(p){
+  if(!sheetOn(p)) return "";
+  return '<span class="sheetbadge">지침서 전문 포함 · '+sheetLen(p).toLocaleString()+'자</span>';
+}
+
 function buildBlock(preset, w, onlyHua){
   var L=[], i;
   var dur=Number(w.dur)||50;
   var chars=Math.round(dur*RATE);
+  /* 지침서 파일 전문이 있으면 블록 맨 앞에 그대로 싣는다 */
+  if(sheetOn(preset)){
+    L.push("■ 지침서 전문");
+    L.push(String(preset.sheetText));
+    L.push("");
+    L.push("※ 아래 요청은 위 지침서 전문의 규칙을 최우선으로 삼아 처리해줘.");
+    L.push("");
+  }
   L.push(preset.header);
   L.push("");
   L.push("주제:");
@@ -828,7 +864,7 @@ function getPresets(){
   order.forEach(function(id){ var p=map[id]; if(p && !p.deleted) out.push(p); });
   return out;
 }
-function savePreset(p){ lsSet(LS_P+p.id, p); }
+function savePreset(p){ return lsSet(LS_P+p.id, p); }
 function getWorks(){
   var out=[];
   lsKeyNames(LS_W).forEach(function(k){ var w=lsGet(k,null); if(w&&w.id) out.push(w); });
@@ -928,7 +964,8 @@ function renderPresets(){
     box.appendChild(rb);
   }
   var p=curPreset();
-  $("#presetHint").textContent = p ? (p.name+" · 규칙 "+p.rules.length+"개 · 대본 "+(p.narration||"").slice(0,24)+"…") : "";
+  $("#presetHint").textContent = p ? (p.name+" · 규칙 "+p.rules.length+"개 · 대본 "+(p.narration||"").slice(0,24)+"…"+
+    (p.sheetText ? (" · 지침서 "+(p.useSheet===false?"꺼짐 ":"포함 ")+sheetLen(p).toLocaleString()+"자") : "")) : "";
 }
 
 function fillPresetFields(p){
@@ -1097,8 +1134,8 @@ function renderHua(res,p,i){
 
   /* 이 화 블록 */
   var blk=buildBlock(p,res,i);
-  h+='<div class="card"><div class="card-h"><span class="tag">GPT</span><b>'+(i+1)+'화만 뽑기 블록</b>'+
-     '<div class="tools"><button class="btn sm" data-copy="'+esc(blk)+'">복사</button>'+
+  h+='<div class="card"><div class="card-h"><span class="tag">GPT</span><b>'+(i+1)+'화만 뽑기 블록</b>'+sheetBadge(p)+
+     '<div class="tools"><button class="btn sm" data-act="copyHuaBlock">복사</button>'+
      '<button class="btn sm ghost" data-act="dlHua">.txt</button></div></div>'+
      '<div class="blockwrap">'+esc(blk)+'</div></div>';
   return h;
@@ -1107,8 +1144,8 @@ function renderHua(res,p,i){
 function renderSet(res,p){
   var blk=buildBlock(p,res,null);
   var h='';
-  h+='<div class="card"><div class="card-h"><span class="tag">GPT</span><b>세트 블록 (1~3화 한 번에)</b>'+
-     '<div class="tools"><button class="btn sm amber" data-copy="'+esc(blk)+'">복사</button></div></div>'+
+  h+='<div class="card"><div class="card-h"><span class="tag">GPT</span><b>세트 블록 (1~3화 한 번에)</b>'+sheetBadge(p)+
+     '<div class="tools"><button class="btn sm amber" data-act="copySetBlock">복사</button></div></div>'+
      '<div class="blockwrap">'+esc(blk)+'</div></div>';
 
   h+='<div class="card"><div class="card-h"><span class="tag">SET</span><b>세트 요약</b></div>';
@@ -1120,7 +1157,9 @@ function renderSet(res,p){
   h+='<p class="hint">총 3화 · 화당 '+res.dur+'초 · 해시태그 '+esc((p.hashtags||[]).join(" "))+'</p></div>';
 
   h+='<div class="card"><div class="card-h"><span class="tag">HOW</span><b>쓰는 순서</b></div>'+
-     '<div class="line"><div class="idx mono">1</div><div class="txt">ChatGPT에 지침서 파일을 붙입니다. (파일이 없으면 이 블록의 규칙만으로 진행)</div></div>'+
+     '<div class="line"><div class="idx mono">1</div><div class="txt">'+
+     (sheetOn(p) ? '지침서 전문이 이 블록 안에 이미 들어 있습니다. 파일을 따로 붙이지 말고 블록만 그대로 붙여 넣으세요.'
+                 : 'ChatGPT에 지침서 파일을 붙입니다. (파일이 없으면 이 블록의 규칙만으로 진행)')+'</div></div>'+
      '<div class="line"><div class="idx mono">2</div><div class="txt">세트 블록을 복사해 붙여 넣고 전송합니다.</div></div>'+
      '<div class="line"><div class="idx mono">3</div><div class="txt">나온 나레이션을 1화 칸부터 붙여 넣으면 SRT가 다시 만들어집니다.</div></div>'+
      '<p class="hint">한 대화에 두 세트를 이어 붙이면 앞 세트 인물이 섞입니다. 세트마다 새 대화로.</p></div>';
@@ -1237,6 +1276,74 @@ function importJson(file){
 }
 function isDefaultId(id){ for(var i=0;i<DEFAULT_PRESETS.length;i++){ if(DEFAULT_PRESETS[i].id===id) return true; } return false; }
 
+/* ── 지침서 파일 넣기 ── */
+var SHEET_MAX=1024*1024; /* 1MB */
+function sheetFileOK(name){ return /\.(txt|md|markdown|text)$/i.test(String(name||"")); }
+function sheetTextNow(){
+  var ta=$("#pSheetText");
+  return ta ? ta.value : ((SS.editing && SS.editing.sheetText)||"");
+}
+function updateSheetMeta(){
+  var m=$("#pSheetMeta"); if(!m) return;
+  var n=sheetTextNow().length;
+  var nm=(SS.editing && SS.editing.sheetName)||"";
+  if(!n){ m.textContent="아직 없음"; return; }
+  m.textContent = (nm? nm+" · ":"")+n.toLocaleString()+"자";
+}
+function applySheetFileText(txt,name,enc){
+  var t=SS.editing; if(!t) return;
+  var wasEmpty=!sheetTextNow();
+  t.sheetText=String(txt||"");
+  t.sheetName=name||"";
+  if(wasEmpty) t.useSheet=true;
+  var ta=$("#pSheetText"); if(ta) ta.value=t.sheetText;
+  var cb=$("#pUseSheet"); if(cb) cb.checked=(t.useSheet!==false);
+  updateSheetMeta();
+  toast((name||"파일")+" 넣었습니다 · "+t.sheetText.length.toLocaleString()+"자"+(enc && enc!=="UTF-8" ? " ("+enc+")" : ""));
+}
+function readSheetFile(file){
+  if(!file) return;
+  if(!sheetFileOK(file.name)){ toast("텍스트 파일(.txt / .md)만 넣을 수 있습니다"); return; }
+  if(file.size>SHEET_MAX){ toast("파일이 너무 큽니다 (1MB 이하)"); return; }
+  var fr=new FileReader();
+  fr.onerror=function(){ toast("파일을 읽지 못했습니다"); };
+  fr.onload=function(){
+    var txt=String(fr.result||"");
+    if(txt.indexOf("\uFFFD")>=0){        /* UTF-8로 깨지면 CP949로 다시 읽기 */
+      var fr2=new FileReader();
+      fr2.onload=function(){ applySheetFileText(String(fr2.result||""), file.name, "EUC-KR"); };
+      fr2.onerror=function(){ applySheetFileText(txt, file.name, "UTF-8"); };
+      try{ fr2.readAsText(file,"euc-kr"); return; }catch(e){}
+    }
+    applySheetFileText(txt, file.name, "UTF-8");
+  };
+  try{ fr.readAsText(file,"UTF-8"); }catch(e){ toast("파일을 읽지 못했습니다"); }
+}
+function wireSheetFile(){
+  var drop=$("#pDrop"), inp=$("#pSheetFile"), ta=$("#pSheetText"), cb=$("#pUseSheet");
+  if(inp){
+    inp.addEventListener("change", function(){
+      if(inp.files && inp.files[0]) readSheetFile(inp.files[0]);
+      inp.value="";
+    });
+  }
+  if(ta) ta.addEventListener("input", updateSheetMeta);
+  if(cb) cb.addEventListener("change", function(){ if(SS.editing) SS.editing.useSheet=!!cb.checked; });
+  if(!drop) return;
+  drop.addEventListener("click", function(){ if(inp) inp.click(); });
+  drop.addEventListener("keydown", function(e){
+    if(e.key==="Enter" || e.key===" "){ e.preventDefault(); if(inp) inp.click(); }
+  });
+  drop.addEventListener("dragenter", function(e){ e.preventDefault(); e.stopPropagation(); drop.className="dropzone over"; });
+  drop.addEventListener("dragover",  function(e){ e.preventDefault(); e.stopPropagation(); drop.className="dropzone over"; });
+  drop.addEventListener("dragleave", function(e){ e.preventDefault(); e.stopPropagation(); drop.className="dropzone"; });
+  drop.addEventListener("drop", function(e){
+    e.preventDefault(); e.stopPropagation(); drop.className="dropzone";
+    var f=e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) readSheetFile(f); else toast("파일을 찾지 못했습니다");
+  });
+}
+
 /* ── 채널 편집 시트 ── */
 function openSheet(p){
   SS.editing = p ? JSON.parse(JSON.stringify(p)) : null;
@@ -1252,6 +1359,18 @@ function openSheet(p){
     '<label class="f"><span>부제 (핸들·한 줄 소개)</span><input id="pSub" type="text" value="'+esc(t.sub||"")+'"></label>'+
     '<label class="f"><span>이모지</span><input id="pEmoji" type="text" value="'+esc(t.emoji||"🎬")+'" maxlength="4"></label>'+
     '<label class="f"><span>GPT 첫 줄 (지침서 헤더)</span><textarea id="pHeader" rows="3">'+esc(t.header)+'</textarea></label>'+
+    '<div class="f"><span>지침서 파일 넣기 — 넣은 전문이 GPT 블록 맨 앞에 그대로 실립니다</span>'+
+      '<div class="dropzone" id="pDrop" tabindex="0" role="button" aria-label="지침서 파일 넣기">'+
+        '<b>파일을 여기로 끌어다 놓거나, 눌러서 고르기</b>'+
+        '<small>.txt · .md · UTF-8 · 5만 자도 그대로</small></div>'+
+      '<div class="sheetmeta">'+
+        '<label class="chkline"><input type="checkbox" id="pUseSheet"'+(t.useSheet===false?"":" checked")+'> 지침서 전문 붙이기</label>'+
+        '<span class="cnt" id="pSheetMeta">아직 없음</span>'+
+        '<button class="btn sm ghost" type="button" data-act="clearSheetFile">지침서 비우기</button>'+
+      '</div>'+
+      '<textarea id="pSheetText" rows="5" placeholder="넣은 지침서 전문이 여기에 보입니다. 일부를 고치거나 지울 수 있습니다.">'+esc(t.sheetText||"")+'</textarea>'+
+      '<input type="file" id="pSheetFile" accept=".txt,.md,.markdown,.text,text/plain,text/markdown" hidden>'+
+    '</div>'+
     '<label class="f"><span>시대</span><textarea id="pEra" rows="2">'+esc(t.era)+'</textarea></label>'+
     '<label class="f"><span>감정 방향</span><textarea id="pMood" rows="2">'+esc(t.mood)+'</textarea></label>'+
     '<label class="f"><span>결말</span><textarea id="pEnding" rows="2">'+esc(t.ending)+'</textarea></label>'+
@@ -1270,6 +1389,8 @@ function openSheet(p){
     '<div class="warnbox">편집한 채널은 이 기기에 저장됩니다. 지운 기본 채널은 [기본값으로] 를 눌러 되살릴 수 있습니다.</div>';
   $("#sheet").className="on";
   $("#sheet").setAttribute("aria-hidden","false");
+  updateSheetMeta();
+  wireSheetFile();
 }
 function closeSheet(){ $("#sheet").className=""; $("#sheet").setAttribute("aria-hidden","true"); SS.editing=null; }
 
@@ -1289,11 +1410,15 @@ function saveSheetPreset(){
   t.imageTail=$("#pTail").value;
   t.flowNote=$("#pFlow").value;
   t.hashtags=($("#pTags").value||"").split(/[\s,]+/).filter(Boolean);
+  var taSheet=$("#pSheetText"), cbSheet=$("#pUseSheet");
+  if(taSheet) t.sheetText=taSheet.value;
+  if(cbSheet) t.useSheet=!!cbSheet.checked;
+  if(!t.sheetText){ delete t.sheetText; t.sheetName=""; t.useSheet=true; }
   if(!t.titleHooks) t.titleHooks=["왜 아무도 몰랐을까","그날 밤 무슨 일이","그 한 마디의 뜻"];
   if(!t.thumbHooks) t.thumbHooks=["그 이유는","아무도 몰랐다","실은 그게 아니었다","한 사람의 사연"];
   if(!t.imageBase) t.imageBase="a quiet Korean home";
   delete t.deleted;
-  savePreset(t);
+  if(!savePreset(t)) return;   /* 저장 공간이 부족하면 편집 창을 닫지 않는다 */
   SS.presets=getPresets();
   SS.presetId=t.id;
   renderPresets();
@@ -1379,6 +1504,18 @@ document.addEventListener("click", function(ev){
     if(!SS.result){ toast("먼저 1·2·3화를 뽑아 주세요"); return; }
     copyText(buildBlock(curPreset(), SS.result, null), "세트 GPT 블록을 복사했습니다", "세트 GPT 블록 (1~3화)");
   }
+  else if(act==="copyHuaBlock"){
+    if(!SS.result){ toast("먼저 1·2·3화를 뽑아 주세요"); return; }
+    var hb=Math.min(SS.tab,2);
+    copyText(buildBlock(curPreset(), SS.result, hb), (hb+1)+"화 GPT 블록을 복사했습니다", (hb+1)+"화만 뽑기 블록");
+  }
+  else if(act==="clearSheetFile"){
+    if(!SS.editing) return;
+    SS.editing.sheetText=""; SS.editing.sheetName="";
+    var taClear=$("#pSheetText"); if(taClear) taClear.value="";
+    updateSheetMeta();
+    toast("지침서를 비웠습니다. 저장을 눌러야 반영됩니다");
+  }
   else if(act==="copyNar"){
     if(!SS.result){ return; }
     copyText(SS.result.narration[Math.min(SS.tab,2)]||"", "나레이션을 복사했습니다", (Math.min(SS.tab,2)+1)+"화 나레이션");
@@ -1425,6 +1562,20 @@ document.addEventListener("change", function(ev){
   if(t && t.id==="dur"){ syncDurQuick(); }
 });
 $("#sheet").addEventListener("click", function(ev){ if(ev.target===$("#sheet")) closeSheet(); });
+
+/* 파일을 화면 아무 데나 떨어뜨려 앱이 다른 페이지로 넘어가는 것을 막는다 */
+document.addEventListener("dragover", function(ev){
+  if(ev.target && ev.target.closest && ev.target.closest("#pDrop")) return;
+  var ty=ev.dataTransfer && ev.dataTransfer.types;
+  if(ty && Array.prototype.indexOf.call(ty,"Files")>=0) ev.preventDefault();
+});
+document.addEventListener("drop", function(ev){
+  if(ev.target && ev.target.closest && ev.target.closest("#pDrop")) return;
+  if(ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length){
+    ev.preventDefault();
+    toast("채널 편집 창의 점선 칸에 파일을 넣어 주세요");
+  }
+});
 
 /* ── 시작 ── */
 (function init(){
