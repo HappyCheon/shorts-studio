@@ -153,7 +153,7 @@ details.more .body{padding-top:10px}
 
 /* ── result cards ── */
 .card{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:12px;margin:0 0 11px;min-width:0}
-.card-h{display:flex;align-items:center;gap:8px;margin:0 0 9px;min-width:0}
+.card-h{display:flex;align-items:center;flex-wrap:wrap;row-gap:6px;gap:8px;margin:0 0 9px;min-width:0}
 .tag{
   font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.13em;text-transform:uppercase;
   color:var(--amber);border:1px solid var(--line2);padding:1px 6px;border-radius:5px;flex:none;
@@ -764,7 +764,14 @@ function thumbs(preset, i, seg, kws){
   ];
 }
 
-function sheetLen(p){ return (p && p.sheetText) ? String(p.sheetText).length : 0; }
+/* 줄바꿈은 \n으로 맞추고, 글자수는 사람이 세는 대로(이모지 1자) 센다 */
+function normSheetText(s){ return String(s==null?"":s).replace(/\r\n?/g,"\n"); }
+function sheetCharLen(s){
+  var t=normSheetText(s);
+  var sur=t.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g);
+  return t.length - (sur ? sur.length : 0);
+}
+function sheetLen(p){ return (p && p.sheetText) ? sheetCharLen(p.sheetText) : 0; }
 function sheetOn(p){ return !!(p && p.sheetText && p.useSheet!==false); }
 function sheetBadge(p){
   if(!sheetOn(p)) return "";
@@ -1285,7 +1292,7 @@ function sheetTextNow(){
 }
 function updateSheetMeta(){
   var m=$("#pSheetMeta"); if(!m) return;
-  var n=sheetTextNow().length;
+  var n=sheetCharLen(sheetTextNow());
   var nm=(SS.editing && SS.editing.sheetName)||"";
   if(!n){ m.textContent="아직 없음"; return; }
   m.textContent = (nm? nm+" · ":"")+n.toLocaleString()+"자";
@@ -1293,13 +1300,13 @@ function updateSheetMeta(){
 function applySheetFileText(txt,name,enc){
   var t=SS.editing; if(!t) return;
   var wasEmpty=!sheetTextNow();
-  t.sheetText=String(txt||"");
+  t.sheetText=normSheetText(txt);
   t.sheetName=name||"";
   if(wasEmpty) t.useSheet=true;
   var ta=$("#pSheetText"); if(ta) ta.value=t.sheetText;
   var cb=$("#pUseSheet"); if(cb) cb.checked=(t.useSheet!==false);
   updateSheetMeta();
-  toast((name||"파일")+" 넣었습니다 · "+t.sheetText.length.toLocaleString()+"자"+(enc && enc!=="UTF-8" ? " ("+enc+")" : ""));
+  toast((name||"파일")+" 넣었습니다 · "+sheetCharLen(t.sheetText).toLocaleString()+"자"+(enc && enc!=="UTF-8" ? " ("+enc+")" : ""));
 }
 function readSheetFile(file){
   if(!file) return;
@@ -1411,7 +1418,7 @@ function saveSheetPreset(){
   t.flowNote=$("#pFlow").value;
   t.hashtags=($("#pTags").value||"").split(/[\s,]+/).filter(Boolean);
   var taSheet=$("#pSheetText"), cbSheet=$("#pUseSheet");
-  if(taSheet) t.sheetText=taSheet.value;
+  if(taSheet) t.sheetText=normSheetText(taSheet.value);
   if(cbSheet) t.useSheet=!!cbSheet.checked;
   if(!t.sheetText){ delete t.sheetText; t.sheetName=""; t.useSheet=true; }
   if(!t.titleHooks) t.titleHooks=["왜 아무도 몰랐을까","그날 밤 무슨 일이","그 한 마디의 뜻"];
